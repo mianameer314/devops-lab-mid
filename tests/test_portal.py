@@ -1,50 +1,50 @@
 """
 Automated Test Suite for Assignment Submission Portal
-DevOps for Cloud Computing (CSC418) - Lab Mid Exam
+DevOps for Cloud Computing (CSC418) - Lab Final Examination
 
-Test Cases Specified in Mid Exam:
-1. Complete details and a valid submission URL -> The submission is saved and appears in the submission list.
-2. Missing registration number -> The submission is rejected with a validation message.
-3. Invalid submission URL -> The submission is rejected and is not saved.
+Uses isolated temporary directories per test so real portal data is never touched.
 """
 
-import unittest
 import json
 import os
+import shutil
 import sys
+import tempfile
+import unittest
 
-# Ensure root directory is on python path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from app import app, submissions
+from app import app
 
 
 class TestAssignmentSubmissionPortal(unittest.TestCase):
 
     def setUp(self):
-        """Set up test client and reset in-memory state before every test."""
+        """Create an isolated temporary DATA_DIR for each test."""
+        self.temp_dir = tempfile.mkdtemp(prefix="portal_test_")
+        self._old_data_dir = os.environ.get("DATA_DIR")
+        os.environ["DATA_DIR"] = self.temp_dir
+        app.config["DATA_DIR"] = self.temp_dir
         self.client = app.test_client()
         self.client.testing = True
-        submissions.clear()
 
     def tearDown(self):
-        """Clean up state after test execution."""
-        submissions.clear()
+        """Remove temporary test directory and restore DATA_DIR."""
+        if self._old_data_dir is None:
+            os.environ.pop("DATA_DIR", None)
+        else:
+            os.environ["DATA_DIR"] = self._old_data_dir
+        shutil.rmtree(self.temp_dir, ignore_errors=True)
 
     def test_complete_details_and_valid_submission_url(self):
-        """
-        Test Case 1 (Required by Spec):
-        Complete details and a valid submission URL.
-        Expected: The submission is saved and appears in the submission list.
-        """
+        """Test Case 1: Complete details and a valid submission URL -> saved & listed."""
         payload = {
             "student_name": "Mian Ameer Muhammad",
             "reg_no": "FA23-BAI-021",
-            "assignment_title": "DevOps Lab Mid - CI/CD Pipeline",
+            "assignment_title": "DevOps Lab Final - Containerised CI",
             "submission_url": "https://github.com/mianameer314/devops-lab-mid"
         }
 
-        # Submit assignment
         post_response = self.client.post(
             "/api/submissions",
             data=json.dumps(payload),
@@ -56,7 +56,6 @@ class TestAssignmentSubmissionPortal(unittest.TestCase):
         self.assertEqual(post_data["status"], "success")
         self.assertIn("The submission is saved and appears in the submission list.", post_data["message"])
 
-        # Verify it appears in submission list
         get_response = self.client.get("/api/submissions")
         self.assertEqual(get_response.status_code, 200)
         get_data = json.loads(get_response.data.decode("utf-8"))
@@ -70,15 +69,11 @@ class TestAssignmentSubmissionPortal(unittest.TestCase):
         self.assertEqual(saved["submission_url"], payload["submission_url"])
 
     def test_missing_registration_number(self):
-        """
-        Test Case 2 (Required by Spec):
-        Missing registration number.
-        Expected: The submission is rejected with a validation message and not saved.
-        """
+        """Test Case 2: Missing registration number -> rejected with validation message."""
         payload = {
             "student_name": "Mian Ameer Muhammad",
-            "reg_no": "",  # Missing registration number
-            "assignment_title": "DevOps Lab Mid - CI/CD Pipeline",
+            "reg_no": "",
+            "assignment_title": "DevOps Lab Final - Containerised CI",
             "submission_url": "https://github.com/mianameer314/devops-lab-mid"
         }
 
@@ -93,23 +88,17 @@ class TestAssignmentSubmissionPortal(unittest.TestCase):
         self.assertEqual(post_data["status"], "error")
         self.assertIn("Missing registration number", post_data["message"])
 
-        # Verify not saved in list
         get_response = self.client.get("/api/submissions")
         get_data = json.loads(get_response.data.decode("utf-8"))
         self.assertEqual(get_data["count"], 0)
-        self.assertEqual(len(get_data["submissions"]), 0)
 
     def test_invalid_submission_url(self):
-        """
-        Test Case 3 (Required by Spec):
-        Invalid submission URL.
-        Expected: The submission is rejected and is not saved.
-        """
+        """Test Case 3: Invalid submission URL -> rejected and not saved."""
         payload = {
             "student_name": "Mian Ameer Muhammad",
             "reg_no": "FA23-BAI-021",
-            "assignment_title": "DevOps Lab Mid - CI/CD Pipeline",
-            "submission_url": "invalid_url_without_http"  # Invalid URL
+            "assignment_title": "DevOps Lab Final - Containerised CI",
+            "submission_url": "invalid_url_without_http"
         }
 
         post_response = self.client.post(
@@ -123,11 +112,9 @@ class TestAssignmentSubmissionPortal(unittest.TestCase):
         self.assertEqual(post_data["status"], "error")
         self.assertIn("Invalid submission URL", post_data["message"])
 
-        # Verify not saved in list
         get_response = self.client.get("/api/submissions")
         get_data = json.loads(get_response.data.decode("utf-8"))
         self.assertEqual(get_data["count"], 0)
-        self.assertEqual(len(get_data["submissions"]), 0)
 
     def test_health_check_endpoint(self):
         """Verify health check endpoint returns 200 OK."""
@@ -139,4 +126,3 @@ class TestAssignmentSubmissionPortal(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-

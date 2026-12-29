@@ -1,0 +1,14 @@
+.git
+.github
+.pytest_cache
+__pycache__
+*.pyc
+data/
+reports/
+docs/
+screenshots/
+*.md
+*.log
+test-report.json
+junit-*.xml
+.env

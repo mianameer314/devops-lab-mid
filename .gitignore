@@ -26,7 +26,8 @@ htmlcov/
 venv/
 ENV/
 .env
-
 reports/
+data/
 *.log
-
+test-report.json
+junit-*.xml
