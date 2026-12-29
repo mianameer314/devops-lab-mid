@@ -6,7 +6,7 @@ services:
       context: .
       dockerfile: Dockerfile
     pull_policy: build
-    image: mianameer314/devops-portal:${IMAGE_TAG:-latest}
+    image: mianameer/devops-portal:${IMAGE_TAG:-latest}
     container_name: fa23-bai-021-portal
     ports:
       - "5000:5000"
@@ -28,7 +28,7 @@ services:
       context: .
       dockerfile: Dockerfile
     pull_policy: build
-    image: mianameer314/devops-portal:${IMAGE_TAG:-latest}
+    image: mianameer/devops-portal:${IMAGE_TAG:-latest}
     command: ["python", "-m", "pytest", "tests/test_portal.py", "-v", "--junitxml=/reports/junit-compose.xml"]
     volumes:
       - ./reports:/reports

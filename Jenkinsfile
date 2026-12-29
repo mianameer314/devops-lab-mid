@@ -2,7 +2,7 @@ pipeline {
     agent any
 
     environment {
-        IMAGE_REPO = 'mianameer314/devops-portal'
+        IMAGE_REPO = 'mianameer/devops-portal'
     }
 
     stages {
