@@ -33,10 +33,16 @@ pipeline {
         stage('Test with Docker') {
             steps {
                 sh '''
-                    docker run --rm \
-                        -v "${WORKSPACE}/reports:/reports" \
+                    docker rm -f "test-docker-${BUILD_NUMBER}" 2>/dev/null || true
+                    set +e
+                    docker run --name "test-docker-${BUILD_NUMBER}" \
                         "${IMAGE_REPO}:${IMAGE_TAG}" \
-                        python -m pytest tests/test_portal.py -v --junitxml=/reports/junit-docker.xml
+                        python -m pytest tests/test_portal.py -v --junitxml=/tmp/junit-docker.xml
+                    TEST_EC=$?
+                    set -e
+                    docker cp "test-docker-${BUILD_NUMBER}:/tmp/junit-docker.xml" reports/junit-docker.xml || true
+                    docker rm -f "test-docker-${BUILD_NUMBER}" 2>/dev/null || true
+                    exit $TEST_EC
                 '''
             }
         }
@@ -44,7 +50,15 @@ pipeline {
         stage('Test with Compose') {
             steps {
                 sh '''
-                    IMAGE_TAG="${IMAGE_TAG}" docker compose run --rm test
+                    docker rm -f "test-compose-${BUILD_NUMBER}" 2>/dev/null || true
+                    set +e
+                    IMAGE_TAG="${IMAGE_TAG}" docker compose run --name "test-compose-${BUILD_NUMBER}" \
+                        test python -m pytest tests/test_portal.py -v --junitxml=/tmp/junit-compose.xml
+                    COMPOSE_EC=$?
+                    set -e
+                    docker cp "test-compose-${BUILD_NUMBER}:/tmp/junit-compose.xml" reports/junit-compose.xml || true
+                    docker rm -f "test-compose-${BUILD_NUMBER}" 2>/dev/null || true
+                    exit $COMPOSE_EC
                 '''
             }
         }
@@ -52,7 +66,7 @@ pipeline {
         stage('Push to Docker Hub') {
             steps {
                 withCredentials([usernamePassword(
-                    credentialsId: 'dockerhub-creds',
+                    credentialsId: 'jenkins-ci',
                     usernameVariable: 'DOCKER_USER',
                     passwordVariable: 'DOCKER_PASS'
                 )]) {
@@ -96,7 +110,11 @@ pipeline {
     post {
         always {
             junit allowEmptyResults: true, testResults: 'reports/junit-*.xml'
-            sh 'docker compose rm -f test || true'
+            sh '''
+                docker rm -f "test-docker-${BUILD_NUMBER}" 2>/dev/null || true
+                docker rm -f "test-compose-${BUILD_NUMBER}" 2>/dev/null || true
+                docker compose rm -f test 2>/dev/null || true
+            '''
             echo "Pipeline finished with status: ${currentBuild.currentResult}"
         }
     }
